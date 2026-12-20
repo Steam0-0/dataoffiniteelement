@@ -1,0 +1,56 @@
+import pandas as pd
+from openpyxl import Workbook
+from openpyxl.utils.dataframe import dataframe_to_rows
+
+def main():
+    input_csv = 'export.csv'      # 输入的 CSV 文件路径
+    output_xlsx = 'output.xlsx'  # 输出的 Excel 文件路径
+
+    # 读取 CSV 文件的前六行注释
+    with open(input_csv, 'r', encoding='utf-8') as f:
+        header_lines = [next(f) for _ in range(5)]  # 读取前5行（第0~4行）
+
+    # 读取 CSV 文件的数据部分（从第6行开始）
+    df = pd.read_csv(input_csv, skiprows=5)
+    df.columns = df.columns.str.strip()  # 去除列名空格
+
+    # 检查列是否存在
+    column3_name = 'Z [ m ]'
+    column4_name = 'THICKNESS [ m ]'
+    if column3_name not in df.columns or column4_name not in df.columns:
+        print(f"列名 {column3_name} 或 {column4_name} 不存在")
+        return
+
+    # 根据第三列条件筛选数据（Z < 0.026）
+    threshold = 0.026
+    filtered_data = df[df[column3_name] < threshold]
+
+    # 计算第四列平均值
+    if filtered_data.empty:
+        print("没有符合条件的数据")
+        return
+    avg_value = filtered_data[column4_name].mean()
+    print(f"符合条件的平均厚度为: {avg_value:.8f} m")
+
+    # 创建 Excel 文件并写入数据
+    wb = Workbook()
+    ws = wb.active
+
+    # 写入前六行注释（从 CSV 读取的原始内容）
+    for idx, line in enumerate(header_lines, 1):
+        ws.cell(row=idx, column=1, value=line.strip())
+
+    # 在第二行插入平均值（例如写入到第二行第三列）
+    ws.cell(row=2, column=3, value= avg_value)
+
+    # 写入数据部分（从第六行开始）
+    for r_idx, row in enumerate(dataframe_to_rows(df, index=False, header=True), 6):
+        for c_idx, value in enumerate(row, 1):
+            ws.cell(row=r_idx, column=c_idx, value=value)
+
+    # 保存 Excel 文件
+    wb.save(output_xlsx)
+    print(f"结果已保存到: {output_xlsx}")
+
+if __name__ == "__main__":
+    main()
